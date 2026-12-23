@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"           # local-first default; set 0.0.0.0 in cloud containers
     port: int = 8642
     allowed_hosts: str = ""           # optional comma-separated Host headers for cloud deploy
-    public_handshake: bool = False    # set true only for public demo deployments (no token prompt)
+    public_handshake: bool = bool(os.environ.get("VERCEL"))    # auto-enabled on Vercel portfolio demo
     # Random per-install token; the frontend fetches it via the loopback-only
     # /handshake route. Set explicitly to survive restarts or for cloud deploys.
     api_auth_token: str = Field(default_factory=lambda: secrets.token_urlsafe(24))
