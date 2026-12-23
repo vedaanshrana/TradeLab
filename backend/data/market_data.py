@@ -134,35 +134,41 @@ class MarketData:
 
     def _yahoo_chart_quote(self, symbol: str, exchange: str, ticker: str) -> Optional[Quote]:
         """Lightweight Yahoo Finance v8 chart API fallback (no yfinance/curl-cffi needed)."""
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+        }
         try:
             import requests
-            r = requests.get(
-                f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
-                params={"interval": "1d", "range": "2d"},
-                headers={"User-Agent": "Mozilla/5.0"},
-                timeout=10,
-            )
-            if not r.ok:
-                return None
-            result = (r.json().get("chart") or {}).get("result") or []
-            if not result:
-                return None
-            meta = result[0].get("meta") or {}
-            last = float(meta.get("regularMarketPrice") or 0.0)
-            if last <= 0:
-                return None
-            quote_data = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
-            opens = [v for v in (quote_data.get("open") or []) if v is not None]
-            highs = [v for v in (quote_data.get("high") or []) if v is not None]
-            lows = [v for v in (quote_data.get("low") or []) if v is not None]
-            return Quote(
-                symbol=symbol, exchange=exchange, last_price=last,
-                open=float(opens[-1]) if opens else None,
-                high=float(highs[-1]) if highs else None,
-                low=float(lows[-1]) if lows else None,
-                close=float(meta.get("chartPreviousClose") or meta.get("previousClose") or last),
-                timestamp=_dt.datetime.now(),
-            )
+            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                r = requests.get(
+                    f"https://{host}/v8/finance/chart/{ticker}",
+                    params={"interval": "1d", "range": "2d"},
+                    headers=headers,
+                    timeout=10,
+                )
+                if not r.ok:
+                    continue
+                result = (r.json().get("chart") or {}).get("result") or []
+                if not result:
+                    continue
+                meta = result[0].get("meta") or {}
+                last = float(meta.get("regularMarketPrice") or 0.0)
+                if last <= 0:
+                    continue
+                quote_data = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
+                opens = [v for v in (quote_data.get("open") or []) if v is not None]
+                highs = [v for v in (quote_data.get("high") or []) if v is not None]
+                lows = [v for v in (quote_data.get("low") or []) if v is not None]
+                return Quote(
+                    symbol=symbol, exchange=exchange, last_price=last,
+                    open=float(opens[-1]) if opens else None,
+                    high=float(highs[-1]) if highs else None,
+                    low=float(lows[-1]) if lows else None,
+                    close=float(meta.get("chartPreviousClose") or meta.get("previousClose") or last),
+                    timestamp=_dt.datetime.now(),
+                )
+            return None
         except Exception as e:
             log.debug("yahoo chart quote failed for %s: %s", ticker, e)
             return None
@@ -228,35 +234,40 @@ class MarketData:
     def _yahoo_chart_history(self, ticker: str, yf_int: str,
                              from_dt: _dt.datetime, to_dt: _dt.datetime) -> Optional[pd.DataFrame]:
         """Lightweight Yahoo Finance v8 chart API fallback for OHLCV history."""
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+        }
         try:
             import requests
-            r = requests.get(
-                f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
-                params={
-                    "interval": yf_int,
-                    "period1": int(from_dt.timestamp()),
-                    "period2": int(to_dt.timestamp()),
-                },
-                headers={"User-Agent": "Mozilla/5.0"},
-                timeout=15,
-            )
-            if not r.ok:
-                return None
-            result = (r.json().get("chart") or {}).get("result") or []
-            if not result:
-                return None
-            ts = result[0].get("timestamp") or []
-            quote = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
-            if not ts or not quote:
-                return None
-            df = pd.DataFrame({
-                "open": quote.get("open"),
-                "high": quote.get("high"),
-                "low": quote.get("low"),
-                "close": quote.get("close"),
-                "volume": quote.get("volume"),
-            }, index=pd.to_datetime(ts, unit="s"))
-            return df
+            for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+                r = requests.get(
+                    f"https://{host}/v8/finance/chart/{ticker}",
+                    params={
+                        "interval": yf_int,
+                        "period1": int(from_dt.timestamp()),
+                        "period2": int(to_dt.timestamp()),
+                    },
+                    headers=headers,
+                    timeout=15,
+                )
+                if not r.ok:
+                    continue
+                result = (r.json().get("chart") or {}).get("result") or []
+                if not result:
+                    continue
+                ts = result[0].get("timestamp") or []
+                quote = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
+                if not ts or not quote:
+                    continue
+                return pd.DataFrame({
+                    "open": quote.get("open"),
+                    "high": quote.get("high"),
+                    "low": quote.get("low"),
+                    "close": quote.get("close"),
+                    "volume": quote.get("volume"),
+                }, index=pd.to_datetime(ts, unit="s"))
+            return None
         except Exception as e:
             log.info("yahoo chart history failed for %s: %s", ticker, e)
             return None

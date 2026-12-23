@@ -21,6 +21,14 @@ DATA_DIR = Path("/tmp/tradelab_data") if os.environ.get("VERCEL") else (APP_DIR 
 ENV_FILE = APP_DIR / ".env"
 
 
+def _default_auth_token() -> str:
+    if os.environ.get("VERCEL"):
+        # Deterministic across serverless Lambda instances in the same deployment
+        seed = os.environ.get("VERCEL_DEPLOYMENT_ID") or os.environ.get("VERCEL_URL") or "tradelab-demo"
+        return f"tl_{seed}"
+    return secrets.token_urlsafe(24)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE), env_file_encoding="utf-8", extra="ignore"
@@ -31,9 +39,8 @@ class Settings(BaseSettings):
     port: int = 8642
     allowed_hosts: str = ""           # optional comma-separated Host headers for cloud deploy
     public_handshake: bool = bool(os.environ.get("VERCEL"))    # auto-enabled on Vercel portfolio demo
-    # Random per-install token; the frontend fetches it via the loopback-only
-    # /handshake route. Set explicitly to survive restarts or for cloud deploys.
-    api_auth_token: str = Field(default_factory=lambda: secrets.token_urlsafe(24))
+    # Random per-install token locally; deterministic on Vercel if API_AUTH_TOKEN is unset.
+    api_auth_token: str = Field(default_factory=_default_auth_token)
 
     # --------------------------------------------------------------------- llm
     # provider: anthropic | openai | openrouter | deepseek | groq | gemini | ollama
