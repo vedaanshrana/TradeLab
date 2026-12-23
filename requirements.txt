@@ -5,13 +5,16 @@ pydantic>=2.6
 pydantic-settings>=2.2
 pandas>=2.0,<3.0
 numpy>=1.24
-yfinance>=0.2.40
 requests>=2.31
-python-multipart>=0.0.9
 
-# LLM providers
-anthropic>=0.40
+# LLM providers (OpenAI SDK also powers Groq, DeepSeek, OpenRouter, Gemini, Ollama)
 openai>=1.40
+
+# Optional dependencies (install locally if needed):
+# pip install anthropic           (Claude API)
+# pip install yfinance            (optional; built-in Yahoo v8 fallback works without it)
+# pip install kiteconnect         (Zerodha)
+# pip install growwapi pyotp      (Groww)
 
 # Brokers — optional; install when connecting
 # pip install kiteconnect         (Zerodha)

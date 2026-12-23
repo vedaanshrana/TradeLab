@@ -105,12 +105,9 @@ class MarketData:
         return q
 
     def _yfinance_quote(self, symbol: str, exchange: str) -> Optional[Quote]:
-        try:
-            import yfinance as yf
-        except ImportError:
-            return None
         ticker = _yf_symbol(symbol, exchange)
         try:
+            import yfinance as yf
             info = yf.Ticker(ticker).fast_info
             last = float(info.get("last_price", 0.0) or info.get("lastPrice", 0.0))
             if last <= 0:
@@ -128,8 +125,46 @@ class MarketData:
                 low=info.get("dayLow"), close=info.get("previousClose"),
                 timestamp=_dt.datetime.now(),
             )
+        except ImportError:
+            pass
         except Exception as e:
             log.debug("yfinance quote failed for %s: %s", ticker, e)
+
+        return self._yahoo_chart_quote(symbol, exchange, ticker)
+
+    def _yahoo_chart_quote(self, symbol: str, exchange: str, ticker: str) -> Optional[Quote]:
+        """Lightweight Yahoo Finance v8 chart API fallback (no yfinance/curl-cffi needed)."""
+        try:
+            import requests
+            r = requests.get(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
+                params={"interval": "1d", "range": "2d"},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=10,
+            )
+            if not r.ok:
+                return None
+            result = (r.json().get("chart") or {}).get("result") or []
+            if not result:
+                return None
+            meta = result[0].get("meta") or {}
+            last = float(meta.get("regularMarketPrice") or 0.0)
+            if last <= 0:
+                return None
+            quote_data = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
+            opens = [v for v in (quote_data.get("open") or []) if v is not None]
+            highs = [v for v in (quote_data.get("high") or []) if v is not None]
+            lows = [v for v in (quote_data.get("low") or []) if v is not None]
+            return Quote(
+                symbol=symbol, exchange=exchange, last_price=last,
+                open=float(opens[-1]) if opens else None,
+                high=float(highs[-1]) if highs else None,
+                low=float(lows[-1]) if lows else None,
+                close=float(meta.get("chartPreviousClose") or meta.get("previousClose") or last),
+                timestamp=_dt.datetime.now(),
+            )
+        except Exception as e:
+            log.debug("yahoo chart quote failed for %s: %s", ticker, e)
             return None
 
     # ---------------------------------------------------------- historical
@@ -167,10 +202,6 @@ class MarketData:
 
     def _yfinance_history(self, symbol: str, exchange: str, interval: str,
                           from_dt: _dt.datetime, to_dt: _dt.datetime) -> Optional[pd.DataFrame]:
-        try:
-            import yfinance as yf
-        except ImportError:
-            return None
         yf_int = _YF_INTERVAL.get(interval, "1d")
         cap = _YF_MAX_LOOKBACK.get(yf_int)
         if cap:
@@ -178,19 +209,57 @@ class MarketData:
             from_dt = max(from_dt, floor)
         ticker = _yf_symbol(symbol, exchange)
         try:
+            import yfinance as yf
             hist = yf.download(ticker, start=from_dt, end=to_dt, interval=yf_int,
                                auto_adjust=False, progress=False, threads=False)
+            if not hist.empty:
+                if isinstance(hist.columns, pd.MultiIndex):
+                    hist.columns = [c[0] for c in hist.columns]
+                hist = hist.rename(columns={"Open": "open", "High": "high", "Low": "low",
+                                            "Close": "close", "Volume": "volume"})
+                return hist[["open", "high", "low", "close", "volume"]]
+        except ImportError:
+            pass
         except Exception as e:
             log.info("yfinance history failed for %s: %s", ticker, e)
+
+        return self._yahoo_chart_history(ticker, yf_int, from_dt, to_dt)
+
+    def _yahoo_chart_history(self, ticker: str, yf_int: str,
+                             from_dt: _dt.datetime, to_dt: _dt.datetime) -> Optional[pd.DataFrame]:
+        """Lightweight Yahoo Finance v8 chart API fallback for OHLCV history."""
+        try:
+            import requests
+            r = requests.get(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
+                params={
+                    "interval": yf_int,
+                    "period1": int(from_dt.timestamp()),
+                    "period2": int(to_dt.timestamp()),
+                },
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=15,
+            )
+            if not r.ok:
+                return None
+            result = (r.json().get("chart") or {}).get("result") or []
+            if not result:
+                return None
+            ts = result[0].get("timestamp") or []
+            quote = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
+            if not ts or not quote:
+                return None
+            df = pd.DataFrame({
+                "open": quote.get("open"),
+                "high": quote.get("high"),
+                "low": quote.get("low"),
+                "close": quote.get("close"),
+                "volume": quote.get("volume"),
+            }, index=pd.to_datetime(ts, unit="s"))
+            return df
+        except Exception as e:
+            log.info("yahoo chart history failed for %s: %s", ticker, e)
             return None
-        if hist.empty:
-            return None
-        # yfinance sometimes returns a MultiIndex on columns with one ticker
-        if isinstance(hist.columns, pd.MultiIndex):
-            hist.columns = [c[0] for c in hist.columns]
-        hist = hist.rename(columns={"Open": "open", "High": "high", "Low": "low",
-                                    "Close": "close", "Volume": "volume"})
-        return hist[["open", "high", "low", "close", "volume"]]
 
     # -------------------------------------------------------------- cache
     def _cache_path(self, symbol: str, exchange: str, interval: str) -> Path:
