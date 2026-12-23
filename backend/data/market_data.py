@@ -195,7 +195,7 @@ class MarketData:
     # -------------------------------------------------------------- cache
     def _cache_path(self, symbol: str, exchange: str, interval: str) -> Path:
         safe = "".join(c if c.isalnum() else "_" for c in symbol.upper())
-        return self._cache_dir / f"{exchange.upper()}_{safe}_{interval}.parquet"
+        return self._cache_dir / f"{exchange.upper()}_{safe}_{interval}.csv"
 
     def _load_cache(self, symbol, exchange, interval, from_dt, to_dt) -> Optional[pd.DataFrame]:
         if not self._cache_enabled:
@@ -208,7 +208,7 @@ class MarketData:
         if to_dt > cutoff:
             return None
         try:
-            df = pd.read_parquet(p)
+            df = pd.read_csv(p, index_col=0, parse_dates=True)
             df = df.loc[(df.index >= pd.Timestamp(from_dt)) & (df.index <= pd.Timestamp(to_dt))]
             return df if not df.empty else None
         except Exception:
@@ -225,8 +225,8 @@ class MarketData:
         p = self._cache_path(symbol, exchange, interval)
         try:
             if p.exists():
-                existing = pd.read_parquet(p)
+                existing = pd.read_csv(p, index_col=0, parse_dates=True)
                 settled = pd.concat([existing, settled]).drop_duplicates().sort_index()
-            settled.to_parquet(p)
+            settled.to_csv(p)
         except Exception as e:
             log.debug("cache write failed: %s", e)
