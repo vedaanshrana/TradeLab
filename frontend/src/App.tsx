@@ -37,19 +37,20 @@ export function App() {
 
   if (!ready) return <div style={{ padding: 40 }}>Connecting to backend…</div>;
   if (error || !token) {
+    const isAuthRequired = error?.includes("403");
     return (
       <div style={{ padding: 40, maxWidth: 600 }}>
-        <h1>Connect to TradeLab Backend</h1>
+        <h1>{isAuthRequired ? "Unlock TradeLab" : "Connect to TradeLab Backend"}</h1>
         <p style={{ color: "var(--text-dim)", margin: "16px 0" }}>
-          For local development, start the backend with <code>python run.py</code> from the
-          project root and click Retry. For remote/cloud deployments, paste your{" "}
-          <code>API_AUTH_TOKEN</code> below.
+          {isAuthRequired
+            ? <>The backend is running. Paste your <code>API_AUTH_TOKEN</code> below to unlock this deployment (or set <code>PUBLIC_HANDSHAKE=true</code> in your deployment environment variables for open demo access).</>
+            : <>Could not reach the backend. For local development, start it with <code>python run.py</code> and click Retry.</>}
         </p>
-        <pre>{error || "no token received"}</pre>
+        {!isAuthRequired && <pre>{error || "no token received"}</pre>}
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <input
             type="password"
-            placeholder="Paste API_AUTH_TOKEN (remote deploy)"
+            placeholder="Paste API_AUTH_TOKEN"
             value={manualInput}
             onChange={(e) => setManualInput(e.target.value)}
             style={{ flex: 1 }}

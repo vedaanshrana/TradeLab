@@ -131,7 +131,7 @@ async def _global_guard(request: Request, call_next):
 @app.get("/handshake")
 async def handshake(request: Request):
     client_ip = request.client.host if request.client else ""
-    if client_ip not in ("127.0.0.1", "::1"):
+    if not settings.public_handshake and client_ip not in ("127.0.0.1", "::1"):
         raise HTTPException(403, "Handshake only allowed from loopback")
     return {"token": settings.api_auth_token, "host": settings.host,
             "port": settings.port, "app": "tradelab", "version": "1.0.0"}
