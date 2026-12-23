@@ -242,6 +242,46 @@ td small { color: var(--text-dim); font-size: 11px; display: block; }
 .chat-input textarea { flex: 1; min-height: 60px; }
 .chat-input textarea:disabled { opacity: 0.6; cursor: not-allowed; }
 
+.login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+}
+.login-card h1 {
+  margin: 0 0 4px 0;
+  font-size: 22px;
+}
+.login-sub {
+  color: var(--text-dim);
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+.login-field {
+  margin-bottom: 14px;
+}
+.login-field label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.login-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .chat-session {
   padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px;
   color: var(--text-dim); display: flex; align-items: center; justify-content: space-between; gap: 6px;

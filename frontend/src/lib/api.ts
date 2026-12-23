@@ -27,6 +27,7 @@ async function req<T>(
 
 export const api = {
   status:    () => req<any>("/api/system/status"),
+  demoReset: () => req<any>("/api/demo/reset", { method: "POST" }),
   settings:  () => req<any>("/api/settings"),
   updateSettings: (p: any) => req<any>("/api/settings",
                      { method: "PUT", body: JSON.stringify(p) }),

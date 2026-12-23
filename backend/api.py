@@ -142,6 +142,17 @@ async def liveness():
     return {"ok": True}
 
 
+@app.post("/api/demo/reset", dependencies=[Depends(_require_token)])
+async def demo_reset():
+    """Restore clean demo state on new login / logout."""
+    if runtime.autopilot and runtime.autopilot.is_running():
+        runtime.autopilot.stop("demo_reset")
+    runtime.store.reset_session()
+    if getattr(runtime.broker, "is_paper", False) and hasattr(runtime.broker, "reset"):
+        runtime.broker.reset()
+    return {"ok": True}
+
+
 # ==========================================================================
 # System & settings
 # ==========================================================================

@@ -417,3 +417,13 @@ class JournalStore:
         with self._lock:
             self._conn.execute("DELETE FROM chat_messages WHERE session_id=?", (session_id,))
             self._conn.execute("DELETE FROM chat_sessions WHERE id=?", (session_id,))
+
+    def reset_session(self) -> None:
+        """Clear all session activity (chats, events, trades, mandates) for a fresh demo login."""
+        with self._lock:
+            self._conn.execute("DELETE FROM chat_messages")
+            self._conn.execute("DELETE FROM chat_sessions")
+            self._conn.execute("DELETE FROM events")
+            self._conn.execute("DELETE FROM trades")
+            self._conn.execute("DELETE FROM mandates")
+            self._prev_hash = ""
