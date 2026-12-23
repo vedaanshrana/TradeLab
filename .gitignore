@@ -1,0 +1,26 @@
+# Secrets — NEVER commit these
+.env
+*.key
+data/tokens/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# App data (local databases, caches, logs)
+data/app.db
+data/app.db-*
+data/cache/
+data/logs/
+data/journal/
+
+# OS
+.DS_Store
+Thumbs.db
