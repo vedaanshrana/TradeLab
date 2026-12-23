@@ -35,7 +35,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const r = await fetch("/handshake", { credentials: "omit" });
-      if (!r.ok) throw new Error(`handshake failed: ${r.status}`);
+      if (!r.ok) {
+        let detail = "";
+        try {
+          const body = await r.json();
+          if (body?.detail) detail = `\n${body.detail}`;
+        } catch { /* ignore */ }
+        throw new Error(`handshake failed: ${r.status}${detail}`);
+      }
       const data = await r.json();
       setToken(data.token);
     } catch (e) {
